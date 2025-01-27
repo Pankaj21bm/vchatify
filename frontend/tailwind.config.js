@@ -1,5 +1,3 @@
-import { transform } from '@chakra-ui/react';
-
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
