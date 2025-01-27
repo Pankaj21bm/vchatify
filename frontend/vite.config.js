@@ -9,7 +9,8 @@ export default defineConfig({
   define: {
     global: {}
   },
-  // server: {
-  //   allowedHosts: ['0885-14-139-241-220.ngrok-free.app'],
-  // },
+  base: "/",
+  build: {
+    outDir: "dist",
+  },
 })
