@@ -29,6 +29,12 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     ].join(':');
   };
 
+  const iceServers = {
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+    ]
+  };
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -73,7 +79,7 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
 
   const callUser = (id) => {
     setIsConnecting(true);
-    const peer = new RTCPeerConnection();
+    const peer = new RTCPeerConnection(iceServers);
     connectionRefVideo.current = peer;
 
     peer.ontrack = (event) => {
@@ -128,7 +134,7 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
 
   const answerCall = () => {
     if (!callerSignal) return;
-    const peer = new RTCPeerConnection();
+    const peer = new RTCPeerConnection(iceServers);
     connectionRefVideo.current = peer;
 
     peer.ontrack = (event) => {

@@ -37,6 +37,12 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     ].join(':');
   };
 
+  const iceServers = {
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+    ]
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     navigator.mediaDevices
@@ -72,7 +78,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
 
   const callUser = (id) => {
     setIsConnecting(true);
-    const peer = new RTCPeerConnection();
+    const peer = new RTCPeerConnection(iceServers);
     connectionRefVoice.current = peer;
 
     voiceStream?.getTracks().forEach((track) => peer.addTrack(track, voiceStream));
@@ -120,7 +126,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
 
   const answerCall = () => {
     if (!audioCallerSignal) return;
-    const peer = new RTCPeerConnection();
+    const peer = new RTCPeerConnection(iceServers);
     connectionRefVoice.current = peer;
 
     voiceStream?.getTracks().forEach((track) => peer.addTrack(track, voiceStream));
