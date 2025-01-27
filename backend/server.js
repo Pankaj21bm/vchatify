@@ -9,7 +9,7 @@ import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { Server } from "socket.io";
 import path from "path";
 import cors from 'cors';
-import http from 'http'
+import http from 'http';
 import { handleSocketQueries, handleChatSocketQueries, handleCallSocketQueries, handleVoiceCallSocketQueries } from "./sockets/handleSockets.js";
 dotenv.config();
 
