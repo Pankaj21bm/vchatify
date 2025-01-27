@@ -39,7 +39,16 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     if (!isOpen) return;
 
     navigator.mediaDevices
-      .getUserMedia({ video: true, audio: true })
+      .getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true
+        },
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        } })
       .then((currentStream) => {
         setVideoStream(currentStream);
         myVideo.current.srcObject = currentStream;
@@ -84,6 +93,9 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
 
     peer.ontrack = (event) => {
       userVideo.current.srcObject = event.streams[0];
+      userVideo.current.play().catch(error => {
+        console.log("Auto-play prevented:", error);
+      });
     };
 
     videoStream?.getTracks().forEach((track) => peer.addTrack(track, videoStream));
@@ -130,6 +142,27 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
       }
       handleCallCutHelper();
     });
+
+    const iceTimeout = setTimeout(() => {
+      if (peer.iceGatheringState !== 'complete') {
+        console.error("ICE gathering timeout");
+        handleCallCut();
+      }
+    }, 10000);
+
+    peer.onicegatheringstatechange = () => {
+      if (peer.iceGatheringState === 'complete') {
+        clearTimeout(iceTimeout);
+      }
+    };
+
+    // Add in both callUser and answerCall:
+    peer.onconnectionstatechange = () => {
+      console.log('Connection state:', peer.connectionState);
+      if (peer.connectionState === 'failed') {
+        handleCallCut();
+      }
+    };
   };
 
   const answerCall = () => {
@@ -174,6 +207,26 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     });
     setCallAccepted(true);
     setvideoCallDuration(0);
+    const iceTimeout = setTimeout(() => {
+      if (peer.iceGatheringState !== 'complete') {
+        console.error("ICE gathering timeout");
+        handleCallCut();
+      }
+    }, 10000);
+
+    peer.onicegatheringstatechange = () => {
+      if (peer.iceGatheringState === 'complete') {
+        clearTimeout(iceTimeout);
+      }
+    };
+
+    // Add in both callUser and answerCall:
+    peer.onconnectionstatechange = () => {
+      console.log('Connection state:', peer.connectionState);
+      if (peer.connectionState === 'failed') {
+        handleCallCut();
+      }
+    };
   };
 
   const handleCallCut = () => {
@@ -182,6 +235,14 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
   }
 
   const handleCallCutHelper = () => {
+    if (userVideo.current) {
+      userVideo.current.pause();
+      userVideo.current.srcObject = null;
+    }
+    if (myVideo.current) {
+      myVideo.current.pause();
+      myVideo.current.srcObject = null;
+    }
     if (connectionRefVideo.current) {
       connectionRefVideo.current.close();
       connectionRefVideo.current = null;

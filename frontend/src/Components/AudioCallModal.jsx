@@ -23,7 +23,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     setVoiceCallDuration, voiceIntervalRef } = SocketState();
   const [isConnecting, setIsConnecting] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const localAudioRef = useRef(); // Renamed for clarity
+  const localAudioRef = useRef(); 
   const remoteAudioRef = useRef();
 
   const formatDuration = (seconds) => {
@@ -82,7 +82,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     setIsConnecting(true);
     const peer = new RTCPeerConnection(iceServers);
     connectionRefVoice.current = peer;
-    
+
     peer.ontrack = (event) => {
       const remoteStream = event.streams[0];
       if (remoteAudioRef.current) {
