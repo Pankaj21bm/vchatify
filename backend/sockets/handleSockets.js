@@ -83,8 +83,8 @@ const handleCallSocketQueries = (io, socket) => {
     });
 
     socket.on("cut-call-video", (data) => {
-        const duration = Date.now() - videoCallDurations[data.from.toString() + data.to.toString()];
-        console.log(duration / 1000 + " seconds")
+        // const duration = Date.now() - videoCallDurations[data.from.toString() + data.to.toString()];
+        // console.log(duration / 1000 + " seconds")
         io.to(data.to).emit("cut-call-video", { from: data.from });
         io.to(data.from).emit("cut-call-video", { from: data.to });
 
@@ -120,8 +120,8 @@ const handleVoiceCallSocketQueries = (io, socket) => {
     });
 
     socket.on("cut-call-voice", (data) => {
-        const duration = Date.now() - activeCalls[data.from.toString() + data.to.toString()];
-        console.log(duration / 1000 + " seconds")
+        // const duration = Date.now() - activeCalls[data.from.toString() + data.to.toString()];
+        // console.log(duration / 1000 + " seconds")
         io.to(data.to).emit("cut-call-voice", { from: data.from });
         io.to(data.from).emit("cut-call-voice", { from: data.to });
 
