@@ -23,7 +23,8 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     setVoiceCallDuration, voiceIntervalRef } = SocketState();
   const [isConnecting, setIsConnecting] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const audioRef = useRef();
+  const localAudioRef = useRef(); // Renamed for clarity
+  const remoteAudioRef = useRef();
 
   const formatDuration = (seconds) => {
     const hrs = Math.floor(seconds / 3600);
@@ -49,8 +50,9 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
       .getUserMedia({ video: false, audio: true })
       .then((currentStream) => {
         setVoiceStream(currentStream);
-        if (audioRef.current) {
-          audioRef.current.srcObject = currentStream;
+        if (localAudioRef.current) {
+          localAudioRef.current.srcObject = currentStream;
+          localAudioRef.current.muted = true;
         }
       })
       .catch((error) =>
@@ -80,6 +82,13 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     setIsConnecting(true);
     const peer = new RTCPeerConnection(iceServers);
     connectionRefVoice.current = peer;
+    
+    peer.ontrack = (event) => {
+      const remoteStream = event.streams[0];
+      if (remoteAudioRef.current) {
+        remoteAudioRef.current.srcObject = remoteStream;
+      }
+    };
 
     voiceStream?.getTracks().forEach((track) => peer.addTrack(track, voiceStream));
 
@@ -128,6 +137,13 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     if (!audioCallerSignal) return;
     const peer = new RTCPeerConnection(iceServers);
     connectionRefVoice.current = peer;
+
+    peer.ontrack = (event) => {
+      const remoteStream = event.streams[0];
+      if (remoteAudioRef.current) {
+        remoteAudioRef.current.srcObject = remoteStream;
+      }
+    };
 
     voiceStream?.getTracks().forEach((track) => peer.addTrack(track, voiceStream));
 
@@ -212,6 +228,8 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     >
       <ModalOverlay />
       <ModalContent>
+        <audio ref={localAudioRef} autoPlay muted />
+        <audio ref={remoteAudioRef} autoPlay />  
         <Box textAlign="center" p={6} borderRadius="lg" bg="gray.100" boxShadow="lg">
           {isConnecting ? (
             <>
