@@ -7,8 +7,6 @@ const accessChat = asyncHandler(async (req, res) => {
     if (!userId) {
         return res.status(400).send("No userId found while accessing chats!!");
     }
-    console.log("req.user._id: ", req);
-    console.log("userId: ", userId);
 
     var isChat = await Chat.find({
         isGroupChat: false,
@@ -18,14 +16,11 @@ const accessChat = asyncHandler(async (req, res) => {
         ],
     }).populate("users", "-password")
         .populate("latestMessage");
-    console.log("first isChat: ", isChat);
     
     isChat = await User.populate(isChat, {
         path: "latestMessage.sender",
         select: "name photo email",
     });
-
-    console.log("second isChat: ", isChat);
  
     if (isChat.length > 0) {
         res.send(isChat[0]);

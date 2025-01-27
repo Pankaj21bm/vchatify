@@ -17,7 +17,6 @@ const handleSocketQueries = (io, socket) => {
                 socketId: socket.id,
             })
         }
-        console.log(onlineUsers)
         socket.emit("connected", socket.id);
     });
 
@@ -29,7 +28,6 @@ const handleSocketQueries = (io, socket) => {
     socket.on("disconnect", () => {
         console.log("Socket disconnected");
         onlineUsers = onlineUsers.filter((user) => user.socketId !== socket.id)
-        console.log(onlineUsers)
         socket.leaveAll();
     });
 }
@@ -45,7 +43,6 @@ const handleChatSocketQueries = (io, socket) => {
     socket.on("stop typing", (room) => socket.in(room._id).emit("stop typing", room));
 
     socket.on("new message", (newMessageRecieved) => {
-        console.log("new message sent");
         var chat = newMessageRecieved.chat;
         if (!chat.users) return console.log("Some error occured");
         socket.to(chat._id).emit("message received", newMessageRecieved);

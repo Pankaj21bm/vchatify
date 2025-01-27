@@ -54,7 +54,6 @@ const registerUser = asyncHandler(async (req, res) => {
     password: password,
     photo: finalPhoto,
   });
-  console.log("user created: ", user);
 
   if (user) {
     res.status(201).json({
@@ -103,8 +102,6 @@ const allUsers = asyncHandler(async (req, res) => {
 const renameName = asyncHandler(async (req, res) => {
   const { userId, userName } = req.body;
 
-  console.log("i am updating this")
-
   const updatedUser = await User.findByIdAndUpdate(
     userId,
     {
@@ -123,8 +120,6 @@ const renameName = asyncHandler(async (req, res) => {
 });
 const updatePicture = asyncHandler(async (req, res) => {
   const { userId, userPhoto } = req.body;
-
-  console.log("i am updating photo")
 
   const updatedUser = await User.findByIdAndUpdate(
     userId,
