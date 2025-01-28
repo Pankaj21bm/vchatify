@@ -5,6 +5,7 @@ import colors from "colors";
 import userRoutes from "./routes/userRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
+import turnServerRoute from "./routes/turnServerRoutes.js"
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { Server } from "socket.io";
 import path from "path";
@@ -28,6 +29,7 @@ app.use(express.json());
 app.use("/api/user", userRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/message", messageRoutes);
+app.use("/api/turn", turnServerRoute);
 
 const __dirname = path.resolve();
 if (process.env.NODE_ENV === "production") {

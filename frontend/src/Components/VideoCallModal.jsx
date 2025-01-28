@@ -15,8 +15,23 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isMicOn, setIsMicOn] = useState(true);
   const [isVideoOn, setIsVideoOn] = useState(true);
+  const [iceServers, setIceServers] = useState(null);
   const myVideo = useRef();
   const userVideo = useRef();
+
+  const getTurnCredentials = async () => {
+    const response = await fetch('/api/turn/credentials');
+    return await response.json();
+  };
+
+  useEffect(() => {
+    getTurnCredentials().then(credentials => {
+      setIceServers([
+        { urls: "stun:stun.l.google.com:19302" },
+        ...credentials.turnServers
+      ]);
+    });
+  }, []);
 
   const formatDuration = (seconds) => {
     const hrs = Math.floor(seconds / 3600);
@@ -27,34 +42,6 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
       mins.toString().padStart(2, '0'),
       secs.toString().padStart(2, '0')
     ].join(':');
-  };
-
-  const iceServers = {
-    iceServers: [
-      {
-        urls: "stun:stun.relay.metered.ca:80",
-      },
-      {
-        urls: "turn:global.relay.metered.ca:80",
-        username: "15cb219de799cb3e4bfd00ad",
-        credential: "WSNwT2hDHyAdfThi",
-      },
-      {
-        urls: "turn:global.relay.metered.ca:80?transport=tcp",
-        username: "15cb219de799cb3e4bfd00ad",
-        credential: "WSNwT2hDHyAdfThi",
-      },
-      {
-        urls: "turn:global.relay.metered.ca:443",
-        username: "15cb219de799cb3e4bfd00ad",
-        credential: "WSNwT2hDHyAdfThi",
-      },
-      {
-        urls: "turns:global.relay.metered.ca:443?transport=tcp",
-        username: "15cb219de799cb3e4bfd00ad",
-        credential: "WSNwT2hDHyAdfThi",
-      },
-    ],
   };
 
   useEffect(() => {
@@ -325,7 +312,8 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
                   colorScheme="green"
                   onClick={answerCall}
                   w="32"
-                  boxShadow="sm"
+                      boxShadow="sm"
+                    isDisabled={!iceServers}
                 >
                   Answer
                 </Button>
