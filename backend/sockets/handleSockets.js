@@ -2,7 +2,7 @@ let onlineUsers = [];
 const activeCalls = {};
 const videoCallDurations = {};
 const handleSocketQueries = (io, socket) => {
-    console.log("Socket ", socket.id, " Connected to socket.io");
+    console.log("new  ", socket.id, " Connected");
     socket.on("setup", (userData) => {
         socket.join(userData._id);
 
@@ -26,7 +26,7 @@ const handleSocketQueries = (io, socket) => {
     });
 
     socket.on("disconnect", () => {
-        console.log("Socket disconnected");
+        console.log(`${socket.id} disconnected`);
         onlineUsers = onlineUsers.filter((user) => user.socketId !== socket.id)
         socket.leaveAll();
     });
@@ -50,7 +50,6 @@ const handleChatSocketQueries = (io, socket) => {
 }
 
 const handleCallSocketQueries = (io, socket) => {
-    // Handle incoming call offers
     socket.on("offerCall-video", ({ to, signalData, from, name }) => {
         let userSocketData = onlineUsers.find((user) => user.userId === to);
         if (userSocketData) {
@@ -58,12 +57,6 @@ const handleCallSocketQueries = (io, socket) => {
         } else {
             io.to(socket.id).emit("userOffline");
         }
-    });
-
-    socket.on("answerCall", (data) => {
-        io.to(data.to).emit("answerCall", data.signal);
-        videoCallDurations[data.from.toString() + data.to.toString()] = Date.now();
-        videoCallDurations[data.to.toString() + data.from.toString()] = Date.now();
     });
 
     socket.on("send-candidate-from-caller-video", (data) => {
@@ -75,13 +68,18 @@ const handleCallSocketQueries = (io, socket) => {
         }
     });
 
+    socket.on("answerCall", (data) => {
+        io.to(data.to).emit("answerCall", data.signal);
+        videoCallDurations[data.from.toString() + data.to.toString()] = Date.now();
+        videoCallDurations[data.to.toString() + data.from.toString()] = Date.now();
+    });
+
+
     socket.on("send-candidate-from-receiver-video", (data) => {
         io.to(data.to).emit("receive-candidate-from-receiver-video", { from: data.from, to: data.to, candidate: data.candidate });
     });
 
     socket.on("cut-call-video", (data) => {
-        // const duration = Date.now() - videoCallDurations[data.from.toString() + data.to.toString()];
-        // console.log(duration / 1000 + " seconds")
         io.to(data.to).emit("cut-call-video", { from: data.from });
         io.to(data.from).emit("cut-call-video", { from: data.to });
 
@@ -117,8 +115,6 @@ const handleVoiceCallSocketQueries = (io, socket) => {
     });
 
     socket.on("cut-call-voice", (data) => {
-        // const duration = Date.now() - activeCalls[data.from.toString() + data.to.toString()];
-        // console.log(duration / 1000 + " seconds")
         io.to(data.to).emit("cut-call-voice", { from: data.from });
         io.to(data.from).emit("cut-call-voice", { from: data.to });
 

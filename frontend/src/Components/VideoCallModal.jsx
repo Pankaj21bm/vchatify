@@ -1,10 +1,11 @@
-import { Modal, ModalOverlay, ModalContent, Box, Button, Spinner, Text } from "@chakra-ui/react";
+import { Modal, ModalOverlay, ModalContent, Box, Button, Spinner, Text, useToast } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { ChatState } from "../context/chatProvider";
 import { BsMicMute, BsMic } from "react-icons/bs";
 import { BiVideo, BiVideoOff } from "react-icons/bi";
 import endCallIcon from "../assets/endCallIcon.png";
 import { SocketState } from "../context/socketProvider";
+import axios from "axios";
 
 const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
   const {
@@ -15,23 +16,22 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isMicOn, setIsMicOn] = useState(true);
   const [isVideoOn, setIsVideoOn] = useState(true);
-  const [iceServers, setIceServers] = useState(null);
+  const [iceServers, setIceServers] = useState([]);
   const myVideo = useRef();
   const userVideo = useRef();
+  const toast = useToast();
+
 
   const getTurnCredentials = async () => {
-    const response = await fetch('/api/turn/credentials');
-    return await response.json();
+    try {
+      const response = await axios.get(
+        `${import.meta.env.VITE_APP_BACKEND_URL}/api/turn/credentials`);
+      return response.data;
+    } catch (error) {
+      console.error("Failed to fetch TURN credentials:", error);
+      return [];
+    }
   };
-
-  useEffect(() => {
-    getTurnCredentials().then(credentials => {
-      setIceServers([
-        { urls: "stun:stun.l.google.com:19302" },
-        ...credentials.turnServers
-      ]);
-    });
-  }, []);
 
   const formatDuration = (seconds) => {
     const hrs = Math.floor(seconds / 3600);
@@ -44,156 +44,20 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     ].join(':');
   };
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    navigator.mediaDevices
-      .getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true
-        },
-        video: {
-          facingMode: "user",
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        }
-      })
-      .then((currentStream) => {
-        setVideoStream(currentStream);
-        myVideo.current.srcObject = currentStream;
-      })
-      .catch((error) => console.error("Error accessing media devices:", error));
-
-    const handleIncomingCall = ({ from, signal, ...other }) => {
-      otherDataRefVideo.current = other
-      remoteUserSocketIdVideo.current = from;
-      setCallerSignal(signal);
-    };
-
-    socket.on("offerCall-video", handleIncomingCall);
-
-    return () => {
-      socket.off("offerCall-video", handleIncomingCall);
-    };
-  }, [isOpen, callerSignal, setCallerSignal, socket]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      cleanupPeerConnection();
-    }
-    return () => cleanupPeerConnection();
-  }, [isOpen]);
-
-  const cleanupPeerConnection = () => {
-    if (connectionRefVideo.current) {
-      connectionRefVideo.current.close();
-      connectionRefVideo.current = null;
-    }
-    if (videoStream) {
-      videoStream.getTracks().forEach((track) => track.stop());
-      setVideoStream(null);
+  const initMediaStream = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { noiseSuppression: true, echoCancellation: true },
+        video: { width: 1280, height: 720 }
+      });
+      setVideoStream(stream);
+      myVideo.current.srcObject = stream;
+    } catch (error) {
+      console.error("Media access error:", error);
+      handleCallCut();
     }
   };
 
-  const callUser = (id) => {
-    setIsConnecting(true);
-    const peer = new RTCPeerConnection(iceServers);
-    connectionRefVideo.current = peer;
-
-    peer.ontrack = (event) => {
-      userVideo.current.srcObject = event.streams[0];
-    };
-
-    videoStream?.getTracks().forEach((track) => peer.addTrack(track, videoStream));
-
-    peer.onicecandidate = (event) => {
-      if (event.candidate) {
-        socket.emit("send-candidate-from-caller-video", { to: id, candidate: event.candidate, from: socket.id });
-      }
-    };
-
-
-    peer.createOffer()
-      .then((offer) => {
-        peer.setLocalDescription(offer);
-        socket.emit("offerCall-video", {
-          to: id,
-          signalData: offer,
-          from: socket.id,
-          name: user.name,
-        });
-      })
-      .catch((error) => console.error("Error creating offer:", error));
-
-    socket.on("receive-candidate-from-receiver-video", ({ from, candidate }) => {
-      if (from)
-        remoteUserSocketIdVideo.current = from;
-      if (peer && candidate && peer.signalingState !== 'closed')
-        peer.addIceCandidate(new RTCIceCandidate(candidate));
-    });
-
-    socket.on("answerCall", (signal) => {
-      if (peer && peer.signalingState !== "closed")
-        peer.setRemoteDescription(new RTCSessionDescription(signal));
-      setCallAccepted(true);
-      setIsConnecting(false);
-      setvideoCallDuration(0);
-    });
-
-    socket.on("cut-call-video", ({ from }) => {
-      if (peer) {
-        peer.close();
-        userVideo.current = null;
-        connectionRefVideo.current = null;
-      }
-      handleCallCutHelper();
-    });
-  };
-
-  const answerCall = () => {
-    if (!callerSignal) return;
-    const peer = new RTCPeerConnection(iceServers);
-    connectionRefVideo.current = peer;
-
-    peer.ontrack = (event) => {
-      userVideo.current.srcObject = event.streams[0];
-    };
-
-    videoStream?.getTracks().forEach((track) => peer.addTrack(track, videoStream));
-
-    peer.onicecandidate = (event) => {
-      if (event.candidate) {
-        socket.emit("send-candidate-from-receiver-video", { to: remoteUserSocketIdVideo.current, candidate: event.candidate, from: socket.id });
-      }
-    };
-
-    peer.setRemoteDescription(new RTCSessionDescription(callerSignal))
-      .then(() => peer.createAnswer())
-      .then((answer) => {
-        peer.setLocalDescription(answer);
-        socket.emit("answerCall", { signal: answer, to: remoteUserSocketIdVideo.current, from: socket.id });
-        setCallAccepted(true);
-      })
-      .catch((error) => console.error("Error answering call:", error));
-
-    socket.on("receive-candidate-from-caller-video", ({ from, candidate }) => {
-      if (from)
-        remoteUserSocketIdVideo.current = from;
-      if (peer && candidate && peer.signalingState !== 'closed')
-        peer.addIceCandidate(new RTCIceCandidate(candidate));
-    });
-    socket.on("cut-call-video", ({ from }) => {
-      if (peer) {
-        peer.close();
-        userVideo.current = null;
-        connectionRefVideo.current = null;
-      }
-      handleCallCutHelper();
-    });
-    setCallAccepted(true);
-    setvideoCallDuration(0);
-  };
 
   const handleCallCut = () => {
     socket.emit("cut-call-video", { from: socket.id, to: remoteUserSocketIdVideo.current });
@@ -233,6 +97,156 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     }
   };
 
+  const createPeerConnection = (isCaller, targetId) => {
+    if (!iceServers.length) {
+      console.error("ICE servers not initialized");
+      return null;
+    }
+
+    const peer = new RTCPeerConnection({ iceServers });
+    connectionRefVideo.current = peer;
+
+    videoStream?.getTracks().forEach(track => peer.addTrack(track, videoStream));
+
+    peer.onicecandidate = ({ candidate }) => {
+      if (candidate) {
+        socket.emit(isCaller ? "send-candidate-from-caller-video" : "send-candidate-from-receiver-video", {
+          to: targetId,
+          candidate,
+          from: socket.id
+        });
+      }
+    };
+
+    peer.ontrack = (event) => {
+      if (event.streams.length > 0) {
+        userVideo.current.srcObject = event.streams[0];
+      }
+    };
+
+    peer.oniceconnectionstatechange = () => {
+      if (peer.iceConnectionState === 'failed' || peer.iceConnectionState === 'disconnected') {
+        handleCallCut();
+      }
+    };
+
+    return peer;
+  };
+
+  const cleanupPeerConnection = () => {
+    if (connectionRefVideo.current) {
+      connectionRefVideo.current.close();
+      connectionRefVideo.current = null;
+    }
+    if (videoStream) {
+      videoStream.getTracks().forEach((track) => track.stop());
+      setVideoStream(null);
+    }
+  };
+
+  const callUser = (id) => {
+    setIsConnecting(true);
+    const peer = createPeerConnection(true, id);
+    if (!peer) return;
+
+    peer.createOffer({
+      offerToReceiveAudio: true,
+      offerToReceiveVideo: true
+    }).then((offer) => {
+      peer.setLocalDescription(offer);
+      socket.emit("offerCall-video", {
+        to: id,
+        signalData: offer,
+        from: socket.id,
+        name: user.name,
+      });
+    })
+      .catch((error) => console.error("Error creating offer:", error));
+
+    socket.on("receive-candidate-from-receiver-video", ({ from, candidate }) => {
+      if (from)
+        remoteUserSocketIdVideo.current = from;
+      if (peer && candidate && peer.signalingState !== 'closed')
+        peer.addIceCandidate(new RTCIceCandidate(candidate));
+    });
+
+    socket.on("answerCall", (signal) => {
+      if (peer && peer.signalingState !== "closed")
+        peer.setRemoteDescription(new RTCSessionDescription(signal));
+      setCallAccepted(true);
+      setIsConnecting(false);
+      setvideoCallDuration(0);
+    });
+
+    socket.once("cut-call-video", ({ from }) => {
+      if (peer) {
+        peer.close();
+        userVideo.current = null;
+        connectionRefVideo.current = null;
+      }
+      handleCallCutHelper();
+    });
+    socket.once("userOffline", () => {
+      handleCallCutHelper();
+      toast({
+        title: "Failed",
+        description: "User is offline...",
+        status: "error",
+        duration: 2000,
+        isClosable: true,
+        position: "bottom-center",
+      });
+    })
+  };
+
+  const answerCall = () => {
+    if (!callerSignal || !remoteUserSocketIdVideo.current) return;
+    const peer = createPeerConnection(false, remoteUserSocketIdVideo.current);
+    if (!peer) return;
+
+    peer.setRemoteDescription(new RTCSessionDescription(callerSignal))
+      .then(() => peer.createAnswer())
+      .then((answer) => {
+        peer.setLocalDescription(answer);
+        socket.emit("answerCall", { signal: answer, to: remoteUserSocketIdVideo.current, from: socket.id });
+        setCallAccepted(true);
+      })
+      .catch((error) => console.error("Error answering call:", error));
+
+    socket.on("receive-candidate-from-caller-video", ({ from, candidate }) => {
+      if (from)
+        remoteUserSocketIdVideo.current = from;
+      if (peer && candidate && peer.signalingState !== 'closed')
+        peer.addIceCandidate(new RTCIceCandidate(candidate));
+    });
+    socket.once("cut-call-video", ({ from }) => {
+      if (peer) {
+        peer.close();
+        userVideo.current = null;
+        connectionRefVideo.current = null;
+      }
+      handleCallCutHelper();
+    });
+    setCallAccepted(true);
+    setvideoCallDuration(0);
+  };
+
+  useEffect(() => {
+    const initIceServers = async () => {
+      const turnCreds = await getTurnCredentials();
+      setIceServers([
+        { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+        ...turnCreds
+      ]);
+    };
+    initIceServers();
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    initMediaStream();
+    return () => cleanupPeerConnection();
+  }, [isOpen]);
 
   return (
     <Modal isOpen={isOpen}
@@ -243,17 +257,19 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
       size="6xl">
       <ModalOverlay />
       <ModalContent>
+        <Box textAlign={'center'}>
+          {callAccepted && (
+            <Text fontSize="xl" textColor={'green.400'} fontWeight="bold" mt={2}>
+              {formatDuration(videoCallDuration)}
+            </Text>
+          )}
+        </Box>
         <Box className="flex flex-col sm:flex-row items-start justify-center" p={4} width={'100%'}>
           <Box className="w-[95%] sm:w-[49%] flex flex-col items-center justify-center">
             <Text textAlign='center' fontSize="lg" fontWeight="bold">
               You
             </Text>
             <video ref={myVideo} autoPlay muted style={{ width: "100%", maxHeight: '40vh' }} />
-            {callAccepted && (
-              <Text fontSize="xl" fontWeight="bold" mt={2}>
-                {formatDuration(videoCallDuration)}
-              </Text>
-            )}
           </Box>
           <Box className="w-[95%] sm:w-[49%] flex flex-col items-center justify-center">
             <Text textAlign='center' fontSize="lg" fontWeight="bold">
@@ -312,8 +328,8 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
                   colorScheme="green"
                   onClick={answerCall}
                   w="32"
-                      boxShadow="sm"
-                    isDisabled={!iceServers}
+                  boxShadow="sm"
+                  isDisabled={!iceServers}
                 >
                   Answer
                 </Button>
