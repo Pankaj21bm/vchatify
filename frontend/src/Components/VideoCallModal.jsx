@@ -109,6 +109,9 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     videoStream?.getTracks().forEach(track => peer.addTrack(track, videoStream));
 
     peer.onicecandidate = ({ candidate }) => {
+      if (candidate && candidate.type === "relay") {
+        console.log("Using TURN server:", candidate);
+      }
       if (candidate) {
         socket.emit(isCaller ? "send-candidate-from-caller-video" : "send-candidate-from-receiver-video", {
           to: targetId,
@@ -144,7 +147,10 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     }
   };
 
-  const callUser = (id) => {
+  const callUser = async (id) => {
+    if (!videoStream) {
+      await initMediaStream();
+    }
     setIsConnecting(true);
     const peer = createPeerConnection(true, id);
     if (!peer) return;
@@ -153,7 +159,9 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
       offerToReceiveAudio: true,
       offerToReceiveVideo: true
     }).then((offer) => {
-      peer.setLocalDescription(offer);
+      peer.setLocalDescription(offer).catch(err => {
+        console.error("Error setting local description:", err);
+      });;
       socket.emit("offerCall-video", {
         to: id,
         signalData: offer,
@@ -161,22 +169,39 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
         name: user.name,
       });
     })
-      .catch((error) => console.error("Error creating offer:", error));
+      .catch((error) => {
+        console.error("Error creating offer:", error);
+        handleCallCut();
+      });
 
-    socket.on("receive-candidate-from-receiver-video", ({ from, candidate }) => {
-      if (from)
-        remoteUserSocketIdVideo.current = from;
-      if (peer && candidate && peer.signalingState !== 'closed')
-        peer.addIceCandidate(new RTCIceCandidate(candidate));
+    // socket.on("receive-candidate-from-receiver-video", ({ from, candidate }) => {
+    //   if (from)
+    //     remoteUserSocketIdVideo.current = from;
+    //   if (peer && candidate && peer.signalingState !== 'closed')
+    //     peer.addIceCandidate(new RTCIceCandidate(candidate));
+    // });
+
+    let candidatesQueue = [];
+    socket.on("receive-candidate-from-receiver-video", (data ) => {
+      console.log(data)
+      if (peer && peer.remoteDescription && peer.signalingState !== 'closed') {
+        peer.addIceCandidate(new RTCIceCandidate(data.candidate));
+      } else {
+        candidatesQueue.push(data.candidate); // Store candidates
+      }
     });
 
     socket.on("answerCall", (signal) => {
       if (peer && peer.signalingState !== "closed")
-        peer.setRemoteDescription(new RTCSessionDescription(signal));
+        peer.setRemoteDescription(new RTCSessionDescription(signal)).then(() => {
+          candidatesQueue.forEach(c => peer.addIceCandidate(c));
+          candidatesQueue = [];
+        });;
       setCallAccepted(true);
       setIsConnecting(false);
       setvideoCallDuration(0);
     });
+
 
     socket.once("cut-call-video", ({ from }) => {
       if (peer) {
@@ -241,6 +266,14 @@ const VideoCallModal = ({ isOpen, onClose, selectedUser, }) => {
     };
     initIceServers();
   }, []);
+
+  useEffect(() => {
+    if (videoStream && connectionRefVideo.current) {
+      const peer = connectionRefVideo.current;
+      peer.getSenders().forEach(sender => peer.removeTrack(sender));
+      videoStream.getTracks().forEach(track => peer.addTrack(track, videoStream));
+    }
+  }, [videoStream]);
 
   useEffect(() => {
     if (!isOpen) return;
