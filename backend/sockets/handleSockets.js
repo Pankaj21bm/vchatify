@@ -59,10 +59,10 @@ const handleCallSocketQueries = (io, socket) => {
         }
     });
 
-    socket.on("send-candidate-from-caller-video", (data) => {
+    socket.on("candidate-from-caller-video", (data) => {
         let userSocketData = onlineUsers.find((user) => user.userId === data.to);
         if (userSocketData) {
-            io.to(userSocketData.socketId).emit("receive-candidate-from-caller-video", { from: data.from, to: userSocketData.socketId, candidate: data.candidate });
+            io.to(userSocketData.socketId).emit("candidate-from-caller-video", { from: data.from, to: userSocketData.socketId, candidate: data.candidate });
         } else {
             io.to(socket.id).emit("userOffline");
         }
@@ -75,8 +75,8 @@ const handleCallSocketQueries = (io, socket) => {
     });
 
 
-    socket.on("send-candidate-from-receiver-video", (data) => {
-        io.to(data.to).emit("receive-candidate-from-receiver-video", { from: data.from, to: data.to, candidate: data.candidate });
+    socket.on("candidate-from-receiver-video", (data) => {
+        io.to(data.to).emit("candidate-from-receiver-video", { from: data.from, to: data.to, candidate: data.candidate });
     });
 
     socket.on("cut-call-video", (data) => {
@@ -101,17 +101,17 @@ const handleVoiceCallSocketQueries = (io, socket) => {
         activeCalls[data.to.toString() + data.from.toString()] = Date.now();
     });
 
-    socket.on("send-candidate-from-caller-voice", (data) => {
+    socket.on("candidate-from-caller-voice", (data) => {
         let userSocketData = onlineUsers.find((user) => user.userId === data.to);
         if (userSocketData) {
-            io.to(userSocketData.socketId).emit("receive-candidate-from-caller-voice", { from: data.from, to: userSocketData.socketId, candidate: data.candidate });
+            io.to(userSocketData.socketId).emit("candidate-from-caller-voice", { from: data.from, to: userSocketData.socketId, candidate: data.candidate });
         } else {
             io.to(socket.id).emit("userOffline");
         }
     });
 
-    socket.on("send-candidate-from-receiver-voice", (data) => {
-        io.to(data.to).emit("receive-candidate-from-receiver-voice", { from: data.from, to: data.to, candidate: data.candidate });
+    socket.on("candidate-from-receiver-voice", (data) => {
+        io.to(data.to).emit("candidate-from-receiver-voice", { from: data.from, to: data.to, candidate: data.candidate });
     });
 
     socket.on("cut-call-voice", (data) => {

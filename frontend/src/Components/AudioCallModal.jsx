@@ -23,7 +23,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
     setVoiceCallDuration, voiceIntervalRef } = SocketState();
   const [isConnecting, setIsConnecting] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const localAudioRef = useRef(); 
+  const localAudioRef = useRef();
   const remoteAudioRef = useRef();
 
   const formatDuration = (seconds) => {
@@ -94,7 +94,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
 
     peer.onicecandidate = (event) => {
       if (event.candidate) {
-        socket.emit("send-candidate-from-caller-voice", {
+        socket.emit("candidate-from-caller-voice", {
           to: id,
           candidate: event.candidate,
           from: socket.id,
@@ -115,7 +115,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
       })
       .catch((error) => console.error("Error creating offer:", error));
 
-    socket.on("receive-candidate-from-receiver-voice", ({ from, candidate }) => {
+    socket.on("candidate-from-receiver-voice", ({ from, candidate }) => {
       if (from)
         remoteUserSocketIdAudio.current = from;
       if (peer && candidate && peer.signalingState !== 'closed')
@@ -149,7 +149,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
 
     peer.onicecandidate = (event) => {
       if (event.candidate) {
-        socket.emit("send-candidate-from-receiver-voice", {
+        socket.emit("candidate-from-receiver-voice", {
           to: remoteUserSocketIdAudio.current,
           candidate: event.candidate,
           from: socket.id,
@@ -170,7 +170,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
       })
       .catch((error) => console.error("Error answering call:", error));
 
-    socket.on("receive-candidate-from-caller-voice", ({ from, candidate }) => {
+    socket.on("candidate-from-caller-voice", ({ from, candidate }) => {
       if (from)
         remoteUserSocketIdAudio.current = from;
       if (peer && candidate && peer.signalingState !== 'closed')
@@ -229,7 +229,7 @@ const AudioCallModal = ({ isOpen, onClose, selectedUser, }) => {
       <ModalOverlay />
       <ModalContent>
         <audio ref={localAudioRef} autoPlay muted />
-        <audio ref={remoteAudioRef} autoPlay />  
+        <audio ref={remoteAudioRef} autoPlay />
         <Box textAlign="center" p={6} borderRadius="lg" bg="gray.100" boxShadow="lg">
           {isConnecting ? (
             <>

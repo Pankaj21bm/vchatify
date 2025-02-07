@@ -169,6 +169,7 @@ const SideDrawer = ({ fetchAgain, setFetchAgain }) => {
           fontSize={isSmallScreen ? "18px" : "28px"}
           fontWeight="bold"
           color="white"
+          className="not-selectable"
         >
           Chatify
         </Text>

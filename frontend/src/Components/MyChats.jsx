@@ -57,7 +57,7 @@ const MyChats = ({ fetchAgain }) => {
   useEffect(() => {
     setLoggedUser(JSON.parse(localStorage.getItem("userInfo")));
     fetchChats();
-  }, [fetchAgain, selectedChat]); 
+  }, [fetchAgain, selectedChat]);
 
   return (
     <Box
@@ -160,7 +160,9 @@ const MyChats = ({ fetchAgain }) => {
         bg={"green.500"}
         _hover={{ bg: "green.600" }}
         color="white"
-      />
+        size={'1px'}
+        position={'absolute'}
+        />
       <IconButton
         visibility={'hidden'}
         icon={<FaVideo />}
@@ -168,6 +170,8 @@ const MyChats = ({ fetchAgain }) => {
         bg={"green.500"}
         _hover={{ bg: "green.600" }}
         color="white"
+        size={'1px'}
+        position={'absolute'}
       />
       <AudioCallModal
         isOpen={voiceCallActive}
